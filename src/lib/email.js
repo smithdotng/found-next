@@ -4,7 +4,6 @@ import nodemailer from 'nodemailer';
 import { siteUrl } from './seo';
 import { foundWhatsAppLink, FOUND_PHONE_DISPLAY, FOUND_EMAIL } from './contact';
 import {
-    realtorReferralAgreementSections,
     REALTOR_REFERRAL_AGREEMENT_VERSION,
     AGENT_PROMOTER_PCT,
     AGENT_ADMIN_FEE_PCT,
@@ -351,22 +350,12 @@ const sendInquiryNotificationToRealtor = async (inquiry, property, realtor) => {
             `I confirm this property is STILL AVAILABLE at the listed price and terms.`;
         const waHref = foundWhatsAppLink(waText);
 
-        // Formal realtor referral commission agreement (agent-referred enquiries only).
-        const agreementSections = agentReferred
-            ? realtorReferralAgreementSections({
-                  realtorName: realtor.name,
-                  businessName: realtor.company,
-                  agentName: agent.name,
-                  propertyTitle: property.title,
-              })
-            : [];
-        const agreementHtml = agreementSections
-            .map(
-                (s) =>
-                    `<h4 style="margin:16px 0 4px;font-size:14px;color:#12334a">${escHtml(s.title)}</h4>` +
-                    `<p style="margin:0;font-size:13px;line-height:1.6;color:#475569">${escHtml(s.body)}</p>`
-            )
-            .join('');
+        // Standing Realtor Referral Commission Agreement — signed once on the dashboard.
+        const signUrl = `${baseUrl}/dashboard/referral-agreement`;
+        const agreementSigned = !!realtor.agreementSigned && realtor.agreementVersion === REALTOR_REFERRAL_AGREEMENT_VERSION;
+        const agreementNote = agreementSigned
+            ? `<p style="font-size:13px;color:#475569;margin:10px 0 0;background:#ecfdf5;border-radius:8px;padding:10px 12px">✅ Your <strong>Realtor Referral Commission Agreement</strong> is signed (v${REALTOR_REFERRAL_AGREEMENT_VERSION}) — these terms apply automatically. <a href="${signUrl}">View your agreement</a>.</p>`
+            : `<p style="font-size:13px;color:#8a5a00;margin:10px 0 0;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px">⚠️ You haven't signed your <strong>Realtor Referral Commission Agreement</strong> yet. It's a one-time signature that lets Found pay your ${AGENT_PROMOTER_PCT}% share on referred deals. <a href="${signUrl}"><strong>Review &amp; sign it here</strong></a>.</p>`;
 
         const commissionBlock = agentReferred
             ? `
@@ -382,19 +371,14 @@ const sendInquiryNotificationToRealtor = async (inquiry, property, realtor) => {
                                     <li>Any other fees, levies or taxes applicable to the transaction under law</li>
                                 </ul>
                                 <p style="font-size:14px;color:#475569">Found pays your net share to your nominated account within <strong>${AGENT_PAYOUT_DAYS} days</strong> of the transaction being concluded and the agency fee received. Found handles all correspondence with the enquirer — contact us at <a href="mailto:${FOUND_EMAIL}">${FOUND_EMAIL}</a> to follow this deal.</p>
-                            </div>
-                            <div class="agreement">
-                                <p style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#94a3b8;margin:0 0 2px">Formal Agreement · Version ${REALTOR_REFERRAL_AGREEMENT_VERSION}</p>
-                                <h3 style="margin:0 0 4px;color:#12334a">Realtor Referral Commission Agreement</h3>
-                                <p style="font-size:13px;color:#475569;margin:0 0 4px">Between <strong>Found Projects &amp; Realty Limited</strong> and <strong>${escHtml(realtorName)}</strong>, covering the enquiry on ${escHtml(property.title)} (ref ${ref}) referred by ${escHtml(agent.name)}.</p>
-                                ${agreementHtml}
-                                <p style="font-size:12px;color:#64748b;margin-top:14px;border-top:1px solid #e2e8f0;padding-top:10px">This agreement is sent to you electronically. Accepting payment of your net share constitutes acceptance of these terms. Questions? Reply to this email or contact <a href="mailto:${FOUND_EMAIL}">${FOUND_EMAIL}</a>.</p>
+                                ${agreementNote}
                             </div>`
             : `
                             <div class="inquiry-box" style="border-left-color:#f5b544">
                                 <h3>🏷️ No agent referral — Found is the agent</h3>
                                 <p>This enquiry did not come through a Found agent's referral link. In line with Found's terms, <strong>Found is automatically recorded as the agent</strong> for this enquiry and any resulting transaction, and takes the agent's share of the agency fee.</p>
-                                <p style="font-size:14px;color:#475569">You remain the listing realtor and are paid your <strong>${AGENT_PROMOTER_PCT}% listing-realtor share</strong> of the agency fee (net of applicable administrative fee, withholding tax, VAT, stamp duty and other applicable fees) under your standard listing terms. Found manages the enquiry from here — reach us at <a href="mailto:${FOUND_EMAIL}">${FOUND_EMAIL}</a>.</p>
+                                <p style="font-size:14px;color:#475569">You remain the listing realtor and are paid your <strong>${AGENT_PROMOTER_PCT}% listing-realtor share</strong> of the agency fee (net of applicable administrative fee, withholding tax, VAT, stamp duty and other applicable fees). Found manages the enquiry from here — reach us at <a href="mailto:${FOUND_EMAIL}">${FOUND_EMAIL}</a>.</p>
+                                ${agreementNote}
                             </div>`;
 
         const mailOptions = {

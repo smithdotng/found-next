@@ -141,6 +141,7 @@ function navFor(user: User, counts: Counts): { title?: string; items: NavItem[] 
       title: "Account",
       items: [
         { href: "/dashboard/verification", label: "Get verified", icon: BadgeCheck },
+        { href: "/dashboard/referral-agreement", label: "Referral agreement", icon: FileSignature },
         { href: "/dashboard/profile", label: "Profile & settings", icon: UserCircle },
       ],
     },

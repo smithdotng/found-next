@@ -4,6 +4,9 @@ import {
 } from "lucide-react";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
+import { connectDB } from "@/lib/db";
+import { User } from "@/lib/models";
+import { REALTOR_REFERRAL_AGREEMENT_VERSION } from "@/lib/agreement";
 import { getAdminOverview, getAgentOverview, getRealtorOverview } from "@/lib/dashboard";
 import { PageHeader, StatCard, StatusBadge, EmptyState } from "@/components/dashboard/ui";
 import { HostHome } from "@/components/dashboard/host-home";
@@ -34,6 +37,10 @@ export default async function DashboardHome() {
 async function RealtorHome({ name, userId }: { name: string; userId: string }) {
   const d = await getRealtorOverview(userId);
   const attention = d.recent.filter((p) => p.status === "rejected" || p.status === "pending");
+  await connectDB();
+  const me = await User.findById(userId).select("realtorProfile.agreement").lean<{ realtorProfile?: { agreement?: { status?: string; version?: string } } }>();
+  const refAg = me?.realtorProfile?.agreement;
+  const needsReferralSign = refAg?.status !== "accepted" || refAg?.version !== REALTOR_REFERRAL_AGREEMENT_VERSION;
   return (
     <>
       <PageHeader
@@ -45,6 +52,12 @@ async function RealtorHome({ name, userId }: { name: string; userId: string }) {
           </Link>
         }
       />
+      {needsReferralSign ? (
+        <div className="mb-6 flex flex-col gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-inset ring-amber-600/20 sm:flex-row sm:items-center sm:justify-between">
+          <span>Sign your Referral Commission Agreement once to receive your 10% share when a Found agent&apos;s referral on your listing leads to a sale or let.</span>
+          <Link href="/dashboard/referral-agreement" className="btn-primary shrink-0 whitespace-nowrap">Review &amp; sign agreement</Link>
+        </div>
+      ) : null}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Live listings" value={d.counts.live} hint={`${d.counts.total} total`} icon={Building2} href="/dashboard/listings?status=available" />
         <StatCard label="Awaiting review" value={d.counts.pending} hint={d.counts.rejected ? `${d.counts.rejected} need changes` : "Usually within 24h"} icon={Clock} tone="amber" href="/dashboard/listings?status=pending" />

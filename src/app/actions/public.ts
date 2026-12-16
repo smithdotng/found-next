@@ -39,7 +39,15 @@ export async function sendPropertyInquiry(_prev: FormState, fd: FormData): Promi
 
     const realtor = property.owner;
     const realtorInfo = realtor
-      ? { id: realtor._id, name: realtor.name, email: realtor.email, phone: realtor.phone, company: realtor.realtorProfile?.company || "" }
+      ? {
+          id: realtor._id,
+          name: realtor.name,
+          email: realtor.email,
+          phone: realtor.phone,
+          company: realtor.realtorProfile?.company || "",
+          agreementSigned: realtor.realtorProfile?.agreement?.status === "accepted",
+          agreementVersion: realtor.realtorProfile?.agreement?.version || "",
+        }
       : null;
 
     const session = await getSession();

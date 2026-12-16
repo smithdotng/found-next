@@ -50,7 +50,17 @@ const userSchema = new mongoose.Schema({
             default: false
         },
         // Annual realtor verification expiry (Next.js app). Empty = verified before plans existed.
-        verifiedUntil: Date
+        verifiedUntil: Date,
+        // Realtor referral commission agreement — signed once; covers all referred enquiries. (Next.js app)
+        agreement: {
+            status: { type: String, enum: ['none', 'sent', 'accepted'], default: 'none' },
+            version: String,
+            sentAt: Date,
+            acceptedAt: Date,
+            signedName: String,
+            signedIp: String,
+            signedUserAgent: String
+        }
     },
     // Found Apartments host (shortlet owner/operator). Added by the Next.js app.
     hostProfile: {

@@ -140,43 +140,38 @@ export function agentAgreementSections(opts: { agentName?: string; businessName?
 export const REALTOR_REFERRAL_AGREEMENT_VERSION = "2026-12";
 
 /**
- * The formal agreement Found sends a listing realtor when an enquiry is made on
- * their property through a Found agent's referral. It records the realtor's
- * entitlement to the listing-realtor share of the agency fee and the deductions
- * that apply to it. Where no agent referred the enquiry, Found is recorded as the
- * agent for the transaction (clause 3) and this agreement is not issued.
+ * The standing agreement a listing realtor signs once on their dashboard. It
+ * records the realtor's entitlement to the listing-realtor share of the agency
+ * fee, and the deductions that apply, for every enquiry referred by a Found
+ * agent on any of the realtor's listings. Availability is still confirmed per
+ * enquiry (clause 2). Where no agent refers an enquiry, Found is recorded as the
+ * agent for it (clause 3) and the realtor is paid its share under these terms.
  */
 export function realtorReferralAgreementSections(opts: {
   realtorName?: string;
   businessName?: string;
-  /** The referring agent's name, if the enquiry came through an agent's link. */
-  agentName?: string;
-  /** Property the enquiry was made on. */
-  propertyTitle?: string;
 } = {}) {
   const party = opts.realtorName
     ? opts.businessName
       ? `${opts.realtorName} (trading as ${opts.businessName})`
       : opts.realtorName
     : "the Realtor";
-  const agent = opts.agentName || "a registered Found agent";
-  const property = opts.propertyTitle ? `"${opts.propertyTitle}"` : "the listed property";
   return [
     {
       title: "1. Parties and purpose",
-      body: `This agreement is between Found Projects & Realty Limited ("Found") and ${party} ("the Realtor"). It records how the Realtor is paid when an enquiry made through a Found agent's tracked referral on the Realtor's listing, ${property}, leads to a completed transaction on found.ng.`,
+      body: `This agreement is between Found Projects & Realty Limited ("Found") and ${party} ("the Realtor"). It is a standing agreement that records how the Realtor is paid when an enquiry made through a Found agent's tracked referral on any of the Realtor's listings on found.ng leads to a completed transaction. The Realtor signs it once; it applies to every such referred enquiry on the Realtor's listings.`,
     },
     {
-      title: "2. Confirming availability",
-      body: "On receiving notice of an enquiry, the Realtor must promptly confirm to Found, via WhatsApp message to Found's official number, that the property is still available at the listed price and terms. Found progresses an enquiry only once this confirmation is received. If the property is no longer available, the Realtor tells Found so the listing can be updated or withdrawn.",
+      title: "2. Confirming availability (per enquiry)",
+      body: "For each individual enquiry, Found notifies the Realtor and the Realtor must promptly confirm to Found, by WhatsApp message to Found's official number, that the property is still available at the listed price and terms. Found progresses an enquiry only once this confirmation is received. If the property is no longer available, the Realtor tells Found so the listing can be updated or withdrawn. This per-enquiry confirmation is separate from, and in addition to, signing this agreement.",
     },
     {
       title: "3. Agent referral and attribution",
-      body: `This enquiry was referred by ${agent}. Found's records of which agent's tracked link first reached the prospect are, absent manifest error, conclusive. Where an enquiry is not referred by any agent, Found is automatically recorded as the agent for that enquiry and any resulting transaction, and takes the agent's share of the agency fee; in that case this referral agreement does not apply and the Realtor is paid under its standard listing terms.`,
+      body: `An enquiry is "referred" when a prospect reaches one of the Realtor's listings through a Found agent's tracked link and Found records it. Found's records of which agent's tracked link first reached the prospect are, absent manifest error, conclusive. Where an enquiry is not referred by any agent, Found is automatically recorded as the agent for that enquiry and any resulting transaction and takes the agent's share of the agency fee; the Realtor still earns its ${AGENT_PROMOTER_PCT}% share under this agreement.`,
     },
     {
       title: `4. The Realtor's entitlement — ${AGENT_PROMOTER_PCT}% of the agency fee`,
-      body: `On each completed transaction arising from the agent's recorded referral on this listing, the agency fee Found actually collects (capped at 10% of the transaction value) is shared: referring agent ${AGENT_COMMISSION_PCT}%, the Realtor ${AGENT_PROMOTER_PCT}%, Found ${FOUND_PLATFORM_PCT}%. The Realtor's entitlement is ${AGENT_PROMOTER_PCT}% of the agency fee actually collected — not of the property price — and is payable only where the transaction both originates from the agent's recorded referral and completes through Found.`,
+      body: `On each completed transaction arising from a recorded referral on the Realtor's listing, the agency fee Found actually collects (capped at 10% of the transaction value) is shared: referring agent ${AGENT_COMMISSION_PCT}%, the Realtor ${AGENT_PROMOTER_PCT}%, Found ${FOUND_PLATFORM_PCT}% (where Found is the agent, it takes the referring agent's ${AGENT_COMMISSION_PCT}% as well). The Realtor's entitlement is ${AGENT_PROMOTER_PCT}% of the agency fee actually collected — not of the property price — and is payable only where the transaction both originates from a recorded referral and completes through Found.`,
     },
     {
       title: "5. Deductions",
@@ -188,7 +183,7 @@ export function realtorReferralAgreementSections(opts: {
     },
     {
       title: "7. No off-platform dealing or client funds",
-      body: "The Realtor routes the referred enquiry, inspections and negotiations through Found and does not complete or settle the transaction off-platform so as to bypass Found or deprive the referring agent or Found of the agency fee. The Realtor does not collect the agency fee or the agent's or Found's share directly from any party; all such sums are collected by Found and shared as set out above.",
+      body: "The Realtor routes referred enquiries, inspections and negotiations through Found and does not complete or settle any such transaction off-platform so as to bypass Found or deprive the referring agent or Found of the agency fee. The Realtor does not collect the agency fee or the agent's or Found's share directly from any party; all such sums are collected by Found and shared as set out above.",
     },
     {
       title: "8. Taxes",
@@ -196,7 +191,7 @@ export function realtorReferralAgreementSections(opts: {
     },
     {
       title: "9. Term and governing law",
-      body: "This agreement applies to the referred enquiry and any transaction arising from it, and continues until that transaction concludes or the enquiry lapses. It is governed by the laws of the Federal Republic of Nigeria, and disputes are subject to the courts of the Federal Capital Territory, Abuja. Accepting payment of the net share under clause 6 constitutes acceptance of these terms.",
+      body: "This is a standing agreement covering all referred enquiries on the Realtor's listings. It starts when signed and continues until terminated by either party on 7 days' written notice; transactions already concluded or in progress at termination are still settled under these terms. If Found updates the wording, the Realtor will be asked to review and sign the new version. This agreement is governed by the laws of the Federal Republic of Nigeria, and disputes are subject to the courts of the Federal Capital Territory, Abuja.",
     },
   ];
 }
