@@ -70,7 +70,7 @@ export function InquiryInbox({ items, canDelete, initialOpen }: { items: Inquiry
                   <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{q.message}</p>
                   <div className="mt-1 flex gap-2">
                     {q.replied ? <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-600"><CheckCheck className="size-3" /> Replied</span> : null}
-                    {q.agent?.name ? <span className="flex items-center gap-1 text-[11px] text-slate-500"><UserCheck className="size-3" /> via {q.agent.name}</span> : null}
+                    {q.agent?.name ? <span className="flex items-center gap-1 text-[11px] text-slate-500"><UserCheck className="size-3" /> {q.agent.referralCode === "FOUND-HOUSE" ? "via Found" : `via ${q.agent.name}`}</span> : null}
                   </div>
                 </div>
               </button>
@@ -155,21 +155,32 @@ function Detail({
           ) : (
             <p className="text-sm text-slate-500">{q.propertyTitle}</p>
           )}
-          {q.agent?.name ? <p className="mt-1 text-xs text-slate-500">Referred by agent {q.agent.name}</p> : null}
+          {q.agent?.name ? <p className="mt-1 text-xs text-slate-500">{q.agent.referralCode === "FOUND-HOUSE" ? "Managed by Found (no agent referral)" : `Referred by agent ${q.agent.name}`}</p> : null}
         </div>
 
         {q.viaFound ? (
           <div className="space-y-3 rounded-2xl border border-brand-100 bg-brand-50/60 p-4 text-sm">
-            <p className="font-semibold text-ink">Agent-referred enquiry</p>
-            <p className="text-slate-600">
-              This enquiry came through an agent&apos;s link, so Found handles all correspondence with {first}. Contact Found to arrange inspections and follow the deal.
-            </p>
-            <dl className="grid gap-3 sm:grid-cols-2">
-              <div><dt className="text-xs text-slate-500">Referring agent</dt><dd className="font-medium text-ink">{q.agent?.name}</dd></div>
-              <div><dt className="text-xs text-slate-500">Agent phone</dt><dd className="font-medium text-ink">{q.agent?.phone ? <a href={`tel:${q.agent.phone}`} className="hover:underline">{q.agent.phone}</a> : "—"}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-xs text-slate-500">Agent email</dt><dd className="break-all font-medium text-ink">{q.agent?.email || "—"}</dd></div>
-            </dl>
-            <a href={`mailto:admin@found.ng?subject=${encodeURIComponent(`Agent-referred enquiry: ${prop?.title ?? q.propertyTitle} (${q.name})`)}`} className="btn-primary btn-sm">
+            {q.agent?.referralCode === "FOUND-HOUSE" ? (
+              <>
+                <p className="font-semibold text-ink">Found is handling this enquiry</p>
+                <p className="text-slate-600">
+                  No agent referred this enquiry, so Found is recorded as the agent and manages all correspondence with {first}. You earn your 10% listing-realtor share if it completes. Contact Found to arrange inspections and follow the deal.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold text-ink">Agent-referred enquiry</p>
+                <p className="text-slate-600">
+                  This enquiry came through an agent&apos;s link, so Found handles all correspondence with {first}. Contact Found to arrange inspections and follow the deal.
+                </p>
+                <dl className="grid gap-3 sm:grid-cols-2">
+                  <div><dt className="text-xs text-slate-500">Referring agent</dt><dd className="font-medium text-ink">{q.agent?.name}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Agent phone</dt><dd className="font-medium text-ink">{q.agent?.phone ? <a href={`tel:${q.agent.phone}`} className="hover:underline">{q.agent.phone}</a> : "—"}</dd></div>
+                  <div className="sm:col-span-2"><dt className="text-xs text-slate-500">Agent email</dt><dd className="break-all font-medium text-ink">{q.agent?.email || "—"}</dd></div>
+                </dl>
+              </>
+            )}
+            <a href={`mailto:admin@found.ng?subject=${encodeURIComponent(`${q.agent?.referralCode === "FOUND-HOUSE" ? "Enquiry" : "Agent-referred enquiry"}: ${prop?.title ?? q.propertyTitle} (${q.name})`)}`} className="btn-primary btn-sm">
               <Mail className="size-3.5" /> Contact Found admin
             </a>
           </div>

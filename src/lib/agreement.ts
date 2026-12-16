@@ -69,6 +69,9 @@ export const AGENT_WHT_PCT = 5;
 /** Agents are paid within one week of a concluded, fee-received transaction. */
 export const AGENT_PAYOUT_DAYS = 7;
 
+/** VAT applied on the agency fee, at the prevailing Nigerian rate. */
+export const VAT_PCT = 7.5;
+
 export function agentAgreementSections(opts: { agentName?: string; businessName?: string } = {}) {
   const party = opts.agentName
     ? opts.businessName
@@ -127,6 +130,73 @@ export function agentAgreementSections(opts: { agentName?: string; businessName?
     {
       title: "13. Status, liability and governing law",
       body: "The Agent is an independent contractor; nothing here creates employment, partnership or joint venture. Found is not liable for indirect or consequential loss, and its total liability under this agreement is limited to the commission paid or payable to the Agent in the six months before a claim. The Agent indemnifies Found against losses arising from the Agent's breach of this agreement, misrepresentation to any prospect, or breach of law. This agreement is governed by the laws of the Federal Republic of Nigeria, and disputes are subject to the courts of the Federal Capital Territory, Abuja.",
+    },
+  ];
+}
+
+/* ============== Realtor referral commission agreement ============== */
+
+/** Bump when the realtor referral commission agreement wording changes. */
+export const REALTOR_REFERRAL_AGREEMENT_VERSION = "2026-12";
+
+/**
+ * The formal agreement Found sends a listing realtor when an enquiry is made on
+ * their property through a Found agent's referral. It records the realtor's
+ * entitlement to the listing-realtor share of the agency fee and the deductions
+ * that apply to it. Where no agent referred the enquiry, Found is recorded as the
+ * agent for the transaction (clause 3) and this agreement is not issued.
+ */
+export function realtorReferralAgreementSections(opts: {
+  realtorName?: string;
+  businessName?: string;
+  /** The referring agent's name, if the enquiry came through an agent's link. */
+  agentName?: string;
+  /** Property the enquiry was made on. */
+  propertyTitle?: string;
+} = {}) {
+  const party = opts.realtorName
+    ? opts.businessName
+      ? `${opts.realtorName} (trading as ${opts.businessName})`
+      : opts.realtorName
+    : "the Realtor";
+  const agent = opts.agentName || "a registered Found agent";
+  const property = opts.propertyTitle ? `"${opts.propertyTitle}"` : "the listed property";
+  return [
+    {
+      title: "1. Parties and purpose",
+      body: `This agreement is between Found Projects & Realty Limited ("Found") and ${party} ("the Realtor"). It records how the Realtor is paid when an enquiry made through a Found agent's tracked referral on the Realtor's listing, ${property}, leads to a completed transaction on found.ng.`,
+    },
+    {
+      title: "2. Confirming availability",
+      body: "On receiving notice of an enquiry, the Realtor must promptly confirm to Found, via WhatsApp message to Found's official number, that the property is still available at the listed price and terms. Found progresses an enquiry only once this confirmation is received. If the property is no longer available, the Realtor tells Found so the listing can be updated or withdrawn.",
+    },
+    {
+      title: "3. Agent referral and attribution",
+      body: `This enquiry was referred by ${agent}. Found's records of which agent's tracked link first reached the prospect are, absent manifest error, conclusive. Where an enquiry is not referred by any agent, Found is automatically recorded as the agent for that enquiry and any resulting transaction, and takes the agent's share of the agency fee; in that case this referral agreement does not apply and the Realtor is paid under its standard listing terms.`,
+    },
+    {
+      title: `4. The Realtor's entitlement — ${AGENT_PROMOTER_PCT}% of the agency fee`,
+      body: `On each completed transaction arising from the agent's recorded referral on this listing, the agency fee Found actually collects (capped at 10% of the transaction value) is shared: referring agent ${AGENT_COMMISSION_PCT}%, the Realtor ${AGENT_PROMOTER_PCT}%, Found ${FOUND_PLATFORM_PCT}%. The Realtor's entitlement is ${AGENT_PROMOTER_PCT}% of the agency fee actually collected — not of the property price — and is payable only where the transaction both originates from the agent's recorded referral and completes through Found.`,
+    },
+    {
+      title: "5. Deductions",
+      body: `From the Realtor's gross share (${AGENT_PROMOTER_PCT}% of the agency fee) Found deducts, as applicable: (a) an administrative fee of ${AGENT_ADMIN_FEE_PCT}% of the agency fee, which Found charges on all payouts; (b) withholding tax at the applicable statutory rate, currently ${AGENT_WHT_PCT}% on commissions, remitted by Found to the relevant tax authority with a credit note to the Realtor; (c) Value Added Tax (VAT) at the prevailing rate, currently ${VAT_PCT}%, where chargeable; (d) stamp duty at the applicable rate, where chargeable; and (e) any other fees, levies or taxes applicable to the transaction under law. The Realtor receives the net amount after these deductions.`,
+    },
+    {
+      title: "6. Payment",
+      body: `Found pays the Realtor's net share to the Realtor's nominated bank account within one week (${AGENT_PAYOUT_DAYS} days) of the transaction being concluded and the agency fee received by Found. There is no minimum payout threshold. The Realtor keeps its payout bank details current on its dashboard.`,
+    },
+    {
+      title: "7. No off-platform dealing or client funds",
+      body: "The Realtor routes the referred enquiry, inspections and negotiations through Found and does not complete or settle the transaction off-platform so as to bypass Found or deprive the referring agent or Found of the agency fee. The Realtor does not collect the agency fee or the agent's or Found's share directly from any party; all such sums are collected by Found and shared as set out above.",
+    },
+    {
+      title: "8. Taxes",
+      body: `Amounts payable are subject to withholding tax under Nigerian law, currently ${AGENT_WHT_PCT}% on commissions, deducted at source and remitted by Found. Where the Realtor has not provided a valid Tax Identification Number (TIN), a higher rate may apply as required by law. If a statutory rate changes, Found applies the rate then in force. The Realtor remains responsible for any further taxes on its income.`,
+    },
+    {
+      title: "9. Term and governing law",
+      body: "This agreement applies to the referred enquiry and any transaction arising from it, and continues until that transaction concludes or the enquiry lapses. It is governed by the laws of the Federal Republic of Nigeria, and disputes are subject to the courts of the Federal Capital Territory, Abuja. Accepting payment of the net share under clause 6 constitutes acceptance of these terms.",
     },
   ];
 }

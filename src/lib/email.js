@@ -2,6 +2,24 @@
 // utils/email.js
 import nodemailer from 'nodemailer';
 import { siteUrl } from './seo';
+import { foundWhatsAppLink, FOUND_PHONE_DISPLAY, FOUND_EMAIL } from './contact';
+import {
+    realtorReferralAgreementSections,
+    REALTOR_REFERRAL_AGREEMENT_VERSION,
+    AGENT_PROMOTER_PCT,
+    AGENT_ADMIN_FEE_PCT,
+    AGENT_WHT_PCT,
+    VAT_PCT,
+    AGENT_PAYOUT_DAYS,
+} from './agreement';
+
+/** Minimal HTML escape for untrusted values interpolated into email markup. */
+const escHtml = (s) =>
+    String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** True when the enquiry is credited to Found itself rather than a third-party agent. */
+const FOUND_HOUSE_CODE = 'FOUND-HOUSE';
+const isFoundHouseAgent = (agent) => !!agent && (agent.referralCode === FOUND_HOUSE_CODE || agent.isHouse === true);
 
 // Create transporter for Hostinger
 const createTransporter = () => {
@@ -304,86 +322,152 @@ const propertyLink = (baseUrl, property) =>
 
 const sendInquiryNotificationToRealtor = async (inquiry, property, realtor) => {
     console.log(`\n📧 [Email] Sending inquiry notification to realtor: ${realtor.email}`);
-    
+
     try {
         const transporter = createTransporter();
-        
+
         if (!transporter) {
             console.log('❌ [Email] Cannot send email - transporter not available');
             return false;
         }
-        
+
         const baseUrl = siteUrl();
-        
+        const link = propertyLink(baseUrl, property);
+        const ref = String(inquiry._id || '').slice(-8).toUpperCase();
+        const realtorName = realtor.company ? `${realtor.name} (${realtor.company})` : realtor.name;
+
+        // Who is the agent on this enquiry? A third-party agent referral gets the
+        // full commission + formal agreement. No referral => Found is the agent.
+        const agent = inquiry.agent || null;
+        const foundIsAgent = !agent || !agent.name || isFoundHouseAgent(agent);
+        const agentReferred = !foundIsAgent;
+
+        // Mandatory WhatsApp availability confirmation to Found's official number.
+        const waText =
+            `FOUND — Availability confirmation\n` +
+            `Property: ${property.title}\n` +
+            `Listing ref: ${ref}\n` +
+            `Listed by: ${realtorName}\n\n` +
+            `I confirm this property is STILL AVAILABLE at the listed price and terms.`;
+        const waHref = foundWhatsAppLink(waText);
+
+        // Formal realtor referral commission agreement (agent-referred enquiries only).
+        const agreementSections = agentReferred
+            ? realtorReferralAgreementSections({
+                  realtorName: realtor.name,
+                  businessName: realtor.company,
+                  agentName: agent.name,
+                  propertyTitle: property.title,
+              })
+            : [];
+        const agreementHtml = agreementSections
+            .map(
+                (s) =>
+                    `<h4 style="margin:16px 0 4px;font-size:14px;color:#12334a">${escHtml(s.title)}</h4>` +
+                    `<p style="margin:0;font-size:13px;line-height:1.6;color:#475569">${escHtml(s.body)}</p>`
+            )
+            .join('');
+
+        const commissionBlock = agentReferred
+            ? `
+                            <div class="inquiry-box" style="border-left-color:#1b5e85">
+                                <h3>💷 Your commission on this referral</h3>
+                                <p>This enquiry came through <strong>${escHtml(agent.name)}</strong>, a registered Found agent. If it leads to a completed transaction on Found, you — as the listing realtor — are entitled to <strong>${AGENT_PROMOTER_PCT}% of the agency fee</strong> Found collects (the agency fee is capped at 10% of the transaction value).</p>
+                                <p style="margin-bottom:6px"><strong>Your ${AGENT_PROMOTER_PCT}% is paid net of the following deductions, where applicable:</strong></p>
+                                <ul style="margin:0 0 6px;padding-left:20px;color:#475569;font-size:14px">
+                                    <li>Administrative fee — ${AGENT_ADMIN_FEE_PCT}% of the agency fee</li>
+                                    <li>Withholding tax — currently ${AGENT_WHT_PCT}% on commissions (remitted by Found)</li>
+                                    <li>VAT — at the prevailing rate, currently ${VAT_PCT}%, where chargeable</li>
+                                    <li>Stamp duty — at the applicable rate, where chargeable</li>
+                                    <li>Any other fees, levies or taxes applicable to the transaction under law</li>
+                                </ul>
+                                <p style="font-size:14px;color:#475569">Found pays your net share to your nominated account within <strong>${AGENT_PAYOUT_DAYS} days</strong> of the transaction being concluded and the agency fee received. Found handles all correspondence with the enquirer — contact us at <a href="mailto:${FOUND_EMAIL}">${FOUND_EMAIL}</a> to follow this deal.</p>
+                            </div>
+                            <div class="agreement">
+                                <p style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#94a3b8;margin:0 0 2px">Formal Agreement · Version ${REALTOR_REFERRAL_AGREEMENT_VERSION}</p>
+                                <h3 style="margin:0 0 4px;color:#12334a">Realtor Referral Commission Agreement</h3>
+                                <p style="font-size:13px;color:#475569;margin:0 0 4px">Between <strong>Found Projects &amp; Realty Limited</strong> and <strong>${escHtml(realtorName)}</strong>, covering the enquiry on ${escHtml(property.title)} (ref ${ref}) referred by ${escHtml(agent.name)}.</p>
+                                ${agreementHtml}
+                                <p style="font-size:12px;color:#64748b;margin-top:14px;border-top:1px solid #e2e8f0;padding-top:10px">This agreement is sent to you electronically. Accepting payment of your net share constitutes acceptance of these terms. Questions? Reply to this email or contact <a href="mailto:${FOUND_EMAIL}">${FOUND_EMAIL}</a>.</p>
+                            </div>`
+            : `
+                            <div class="inquiry-box" style="border-left-color:#f5b544">
+                                <h3>🏷️ No agent referral — Found is the agent</h3>
+                                <p>This enquiry did not come through a Found agent's referral link. In line with Found's terms, <strong>Found is automatically recorded as the agent</strong> for this enquiry and any resulting transaction, and takes the agent's share of the agency fee.</p>
+                                <p style="font-size:14px;color:#475569">You remain the listing realtor and are paid your <strong>${AGENT_PROMOTER_PCT}% listing-realtor share</strong> of the agency fee (net of applicable administrative fee, withholding tax, VAT, stamp duty and other applicable fees) under your standard listing terms. Found manages the enquiry from here — reach us at <a href="mailto:${FOUND_EMAIL}">${FOUND_EMAIL}</a>.</p>
+                            </div>`;
+
         const mailOptions = {
             from: `"Found Projects" <${process.env.EMAIL_FROM || 'noreply@found.ng'}>`,
             to: realtor.email,
-            subject: `New Inquiry on Your Property: ${property.title}`,
+            subject: `Action needed — new enquiry on your property: ${property.title}`,
             html: `
                 <!DOCTYPE html>
                 <html>
                 <head>
                     <meta charset="UTF-8">
                     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                    <title>New Property Inquiry</title>
+                    <title>New Property Enquiry</title>
                     <style>
-                        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-                        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-                        .header { background: linear-gradient(135deg, #ff6b6b 0%, #ff5252 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
-                        .content { background: #f8f9fa; padding: 30px; border-radius: 0 0 10px 10px; }
-                        .inquiry-box { background: white; padding: 20px; border-radius: 10px; margin: 20px 0; border-left: 4px solid #ff6b6b; }
-                        .btn { display: inline-block; background: #ff6b6b; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+                        body { font-family: Arial, Helvetica, sans-serif; line-height: 1.6; color: #0f172a; margin: 0; background: #f1f5f9; }
+                        .container { max-width: 600px; margin: 0 auto; padding: 24px 12px; }
+                        .card { background: #ffffff; border-radius: 14px; overflow: hidden; }
+                        .header { background: #12334a; color: #fff; padding: 22px 28px; font-size: 18px; font-weight: 700; }
+                        .header span { color: #f2a0a5; }
+                        .content { padding: 24px 28px; }
+                        .inquiry-box { background: #f8fafc; padding: 16px 18px; border-radius: 10px; margin: 16px 0; border-left: 4px solid #1b5e85; }
+                        .inquiry-box h3 { margin: 0 0 8px; font-size: 15px; color: #12334a; }
+                        .action { background: #fff5f5; border: 1px solid #f3c7ca; border-radius: 12px; padding: 18px; margin: 18px 0; }
+                        .action h3 { margin: 0 0 6px; color: #cb4850; font-size: 16px; }
+                        .wa-btn { display: inline-block; background: #25D366; color: #fff; text-decoration: none; font-weight: 700; font-size: 15px; padding: 13px 22px; border-radius: 10px; margin: 10px 0 6px; }
+                        .btn { display: inline-block; background: #1b5e85; color: #fff; padding: 11px 20px; text-decoration: none; border-radius: 10px; font-weight: 600; font-size: 14px; margin: 6px 6px 0 0; }
+                        .btn.secondary { background: #0f172a; }
+                        .agreement { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; margin: 10px 0 4px; }
+                        .footer { padding: 18px 28px; font-size: 12px; color: #94a3b8; }
+                        a { color: #1b5e85; }
                     </style>
                 </head>
                 <body>
                     <div class="container">
-                        <div class="header">
-                            <h1>📬 New Property Inquiry</h1>
-                        </div>
+                      <div class="card">
+                        <div class="header">Found <span>Projects &amp; Realty</span></div>
                         <div class="content">
-                            <h2>Hello ${realtor.name},</h2>
-                            <p>You have received a new inquiry for your property: <a href="${propertyLink(baseUrl, property)}"><strong>${property.title}</strong></a></p>
-                            <p style="font-size:13px;color:#555">Property link: <a href="${propertyLink(baseUrl, property)}">${propertyLink(baseUrl, property)}</a></p>
-                            
-                            <div class="inquiry-box">
-                                <h3>📝 Inquiry Details:</h3>
-                                <p><strong>Name:</strong> ${inquiry.name}</p>
-                                
-                                <p><strong>Message:</strong></p>
-                                <p>${inquiry.message.replace(/\n/g, '<br>')}</p>
+                            <h2 style="margin:0 0 10px;font-size:20px">Hello ${escHtml(realtor.name)},</h2>
+                            <p>You've received a new enquiry on your property: <a href="${link}"><strong>${escHtml(property.title)}</strong></a> <span style="color:#64748b">(ref ${ref})</span></p>
+
+                            <div class="action">
+                                <h3>⚠️ Action required: confirm availability</h3>
+                                <p style="margin:0 0 4px">Before Found progresses this enquiry, you must confirm the property is <strong>still available</strong> by sending a WhatsApp message to Found's official number.</p>
+                                <a class="wa-btn" href="${waHref}">✅ Confirm availability on WhatsApp</a>
+                                <p style="margin:4px 0 0;font-size:13px;color:#475569">Found official WhatsApp: <strong>${FOUND_PHONE_DISPLAY}</strong>. If the button doesn't open, message that number and quote ref <strong>${ref}</strong>. Found only moves an enquiry forward once your confirmation is received.</p>
                             </div>
-                            ${inquiry.agent && inquiry.agent.name ? `
+
                             <div class="inquiry-box">
-                                <h3>🤝 Referred by a Found agent</h3>
-                                <p><strong>Agent:</strong> ${inquiry.agent.name}</p>
-                                <p><strong>Email:</strong> ${inquiry.agent.email || 'Not provided'}</p>
-                                <p><strong>Phone:</strong> ${inquiry.agent.phone || 'Not provided'}</p>
-                                <p>Because this enquiry came through an agent's link, Found handles all correspondence with the enquirer. Please contact Found at <a href="mailto:admin@found.ng">admin@found.ng</a> to arrange inspections and follow this transaction.</p>
-                            </div>` : ''}
-                            
-                            <div style="text-align: center;">
-                                <a href="${baseUrl}/dashboard/inquiries" class="btn">View All Inquiries</a>
-                                <a href="${propertyLink(baseUrl, property)}" class="btn" style="background: #28a745;">View Property</a>
+                                <h3>📝 Enquiry details</h3>
+                                <p style="margin:0 0 6px"><strong>Name:</strong> ${escHtml(inquiry.name)}</p>
+                                <p style="margin:0 0 4px"><strong>Message:</strong></p>
+                                <p style="margin:0">${escHtml(inquiry.message).replace(/\n/g, '<br>')}</p>
                             </div>
-                            
-                            <p><strong>Next Steps:</strong></p>
-                            <ol>
-                                <li>Log in to your realtor dashboard</li>
-                                <li>Review the inquiry details</li>
-                                <li>Respond to the potential buyer/tenant</li>
-                            </ol>
-                            
-                            <p>Best regards,<br>The Found Properties Team</p>
+                            ${commissionBlock}
+
+                            <div style="text-align:center;margin-top:18px">
+                                <a href="${baseUrl}/dashboard/inquiries" class="btn">View all enquiries</a>
+                                <a href="${link}" class="btn secondary">View property</a>
+                            </div>
+
+                            <p style="margin-top:20px">Best regards,<br>The Found Projects &amp; Realty team</p>
                         </div>
                         <div class="footer">
-                            <p>&copy; 2026 Found Projects & Realty Limited. All rights reserved.</p>
+                            Found Projects &amp; Realty Limited · Suite 5 Gwandal Centre, Wuse 2, Abuja · ${FOUND_PHONE_DISPLAY} · ${FOUND_EMAIL}<br>
+                            &copy; ${new Date().getFullYear()} Found Projects &amp; Realty Limited. All rights reserved.
                         </div>
+                      </div>
                     </div>
                 </body>
                 </html>
             `,
         };
-        
+
         const info = await transporter.sendMail(mailOptions);
         console.log(`✅ [Email] Inquiry notification sent to realtor: ${realtor.email}`);
         return true;
@@ -538,7 +622,7 @@ const sendAdminInquiryNotification = async (inquiry, property) => {
                                 <p><strong>Email:</strong> ${inquiry.realtor.email || 'Not provided'}</p>
                                 <p><strong>Phone:</strong> ${inquiry.realtor.phone || 'Not provided'}</p>
                             </div>` : ''}
-                            ${inquiry.agent && inquiry.agent.name ? `
+                            ${inquiry.agent && inquiry.agent.name && !isFoundHouseAgent(inquiry.agent) ? `
                             <div class="inquiry-box" style="border-left-color:#e05a63">
                                 <h3>🤝 Agent-referred: this transaction is locked to the agent</h3>
                                 <p><strong>Agent:</strong> ${inquiry.agent.name}</p>
@@ -546,7 +630,11 @@ const sendAdminInquiryNotification = async (inquiry, property) => {
                                 <p><strong>Phone:</strong> ${inquiry.agent.phone || 'Not provided'}</p>
                                 <p><strong>Referral code:</strong> ${inquiry.agent.referralCode || '—'}</p>
                                 <p>The realtor and the agent have <strong>not</strong> been given the enquirer's contact details. Found handles all correspondence.</p>
-                            </div>` : ''}
+                            </div>` : `
+                            <div class="inquiry-box" style="border-left-color:#f5b544">
+                                <h3>🏷️ No agent referral — Found is the agent</h3>
+                                <p>This enquiry did not come through an agent's link, so Found is automatically recorded as the agent and takes the agent's share of the agency fee. The listing realtor earns their ${AGENT_PROMOTER_PCT}% share and has <strong>not</strong> been given the enquirer's contact — Found handles correspondence.</p>
+                            </div>`}
                             
                             <div style="text-align: center;">
                                 <a href="${baseUrl}/dashboard/inquiries" class="btn">View Inquiry in Admin Panel</a>

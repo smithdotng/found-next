@@ -44,13 +44,20 @@ export async function sendPropertyInquiry(_prev: FormState, fd: FormData): Promi
 
     const session = await getSession();
     let agentInfo = null;
+    let agentReferred = false;
     // Agent referral links lock the enquiry to that agent, but only for the property they promoted.
     if (session.referringAgent && session.referringAgent.propertyId === String(propertyId)) {
       const agent = await User.findById(session.referringAgent.id).select("name email phone agentProfile");
       if (agent) {
         agentInfo = { id: agent._id, name: agent.name, email: agent.email, phone: agent.phone, referralCode: session.referringAgent.referralCode };
+        agentReferred = true;
         await Promotion.findOneAndUpdate({ agent: agent._id, property: propertyId }, { $inc: { inquiries: 1 } });
       }
+    }
+    // No agent referral: Found is automatically recorded as the agent for this enquiry
+    // (it then takes the agent's share and intermediates all correspondence).
+    if (!agentReferred) {
+      agentInfo = { name: "Found Projects & Realty Limited", email: process.env.ADMIN_EMAIL || "admin@found.ng", referralCode: "FOUND-HOUSE" };
     }
 
     const inquiry = await Inquiry.create({
@@ -68,7 +75,7 @@ export async function sendPropertyInquiry(_prev: FormState, fd: FormData): Promi
 
     try {
       if (realtorInfo?.email) await emailService.sendInquiryNotificationToRealtor(inquiry, property, realtorInfo);
-      if (agentInfo?.email) await emailService.sendInquiryNotificationToAgent(inquiry, property, agentInfo);
+      if (agentReferred && agentInfo?.email) await emailService.sendInquiryNotificationToAgent(inquiry, property, agentInfo);
       await emailService.sendAdminInquiryNotification(inquiry, property);
     } catch (e) {
       console.error("Inquiry email error:", e);
