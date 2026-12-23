@@ -12,6 +12,21 @@ export interface SessionData {
   userEmail?: string;
   /** Set when a visitor arrives through an agent's /r/:code link, used to credit inquiries. */
   referringAgent?: { id: string; promotionId: string; propertyId: string; referralCode: string };
+  /**
+   * Set after an admin passes the password step but before the one-time code is
+   * verified. The full session (userId/userType) is withheld until then, so an
+   * admin is not signed in on password alone.
+   */
+  pendingAdmin?: {
+    userId: string;
+    email: string;
+    name: string;
+    codeHash: string;
+    expires: number;
+    attempts: number;
+    remember: boolean;
+    next: string;
+  };
 }
 
 // iron-session needs a 32+ char password; derive one from SESSION_SECRET so the

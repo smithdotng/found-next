@@ -1178,6 +1178,65 @@ const testEmailSetup = async () => {
 
 // ============= EXPORTS =============
 
+// One-time sign-in code for admin two-step verification.
+const sendAdminLoginOtp = async (user, code) => {
+    console.log(`\n📧 [Email] Sending admin login code to: ${user.email}`);
+    try {
+        const transporter = createTransporter();
+        if (!transporter) {
+            console.log('❌ [Email] Cannot send email - transporter not available');
+            return false;
+        }
+        const mailOptions = {
+            from: `"Found Projects" <${process.env.EMAIL_FROM || 'noreply@found.ng'}>`,
+            to: user.email,
+            subject: `Your Found admin sign-in code: ${code}`,
+            html: `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>Admin sign-in code</title>
+                    <style>
+                        body { font-family: Arial, Helvetica, sans-serif; line-height: 1.6; color: #0f172a; margin: 0; background: #f1f5f9; }
+                        .container { max-width: 520px; margin: 0 auto; padding: 24px 12px; }
+                        .card { background: #ffffff; border-radius: 14px; overflow: hidden; }
+                        .header { background: #12334a; color: #fff; padding: 20px 28px; font-size: 18px; font-weight: 700; }
+                        .header span { color: #f2a0a5; }
+                        .content { padding: 24px 28px; }
+                        .code { font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #12334a; background: #f1f5f9; border-radius: 12px; text-align: center; padding: 18px 0; margin: 18px 0; }
+                        .muted { font-size: 13px; color: #64748b; }
+                        .footer { padding: 16px 28px; font-size: 12px; color: #94a3b8; }
+                    </style>
+                </head>
+                <body>
+                    <div class="container">
+                      <div class="card">
+                        <div class="header">Found <span>Projects &amp; Realty</span></div>
+                        <div class="content">
+                            <p>Hello ${user.name},</p>
+                            <p>Use this one-time code to finish signing in to your Found admin account:</p>
+                            <div class="code">${code}</div>
+                            <p class="muted">This code expires in 10 minutes and can be used once. Found staff will never ask you for it.</p>
+                            <p class="muted">If you didn't just try to sign in, do not share this code — change your password and contact the team immediately.</p>
+                        </div>
+                        <div class="footer">&copy; ${new Date().getFullYear()} Found Projects &amp; Realty Limited. All rights reserved.</div>
+                      </div>
+                    </div>
+                </body>
+                </html>
+            `,
+        };
+        await transporter.sendMail(mailOptions);
+        console.log(`✅ [Email] Admin login code sent to: ${user.email}`);
+        return true;
+    } catch (error) {
+        console.error(`❌ [Email] Error sending admin login code:`, error.message);
+        return false;
+    }
+};
+
 const emailService = {
     // Welcome emails
     sendWelcomeEmailToRealtor,
@@ -1206,7 +1265,10 @@ const emailService = {
     
     // Password reset
     sendPasswordResetEmail,
-    
+
+    // Admin two-step sign-in
+    sendAdminLoginOtp,
+
     // Testing
     testEmailConfig,
     testEmailSetup,

@@ -1,10 +1,10 @@
 "use server";
 
-import { randomBytes } from "crypto";
+import { randomBytes, randomInt, createHash } from "crypto";
 import { redirect } from "next/navigation";
 import { connectDB } from "@/lib/db";
 import { User } from "@/lib/models";
-import { DAY, getSession, sessionOptions } from "@/lib/session";
+import { DAY, getSession, sessionOptions, superAdminEmail } from "@/lib/session";
 import { EMAIL_RE, NG_PHONE } from "@/lib/format";
 import emailService from "@/lib/email";
 import type { FormState } from "./public";
@@ -14,6 +14,12 @@ const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 function safeNext(n: string) {
   return n.startsWith("/") && !n.startsWith("//") ? n : "";
 }
+
+// Admin sign-in second factor: a 6-digit code emailed after the password step.
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+const sixDigitCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
+const hashCode = (code: string, salt: string) => createHash("sha256").update(`${code}.${salt}`).digest("hex");
 
 export async function login(_prev: FormState, fd: FormData): Promise<FormState> {
   const email = s(fd, "email").toLowerCase();
@@ -26,6 +32,32 @@ export async function login(_prev: FormState, fd: FormData): Promise<FormState> 
   if (!user || !(await user.comparePassword(password))) return { ok: false, message: "Invalid email or password" };
   if (user.isSuspended) return { ok: false, message: "This account has been suspended. Contact hello@found.ng for help." };
 
+  // The super admin account takes a second step: a one-time code emailed to it.
+  // The full session is withheld until the code is verified, so the super admin
+  // is never signed in on password alone. All other accounts sign in as before.
+  if (user.userType === "admin" && user.email.toLowerCase() === superAdminEmail()) {
+    const code = sixDigitCode();
+    const sent = await emailService.sendAdminLoginOtp(user, code);
+    if (!sent) return { ok: false, message: "We couldn't send your verification code. Please try again shortly." };
+    const pending = await getSession();
+    pending.userId = undefined;
+    pending.userType = undefined;
+    pending.userName = undefined;
+    pending.userEmail = undefined;
+    pending.pendingAdmin = {
+      userId: String(user._id),
+      email: user.email,
+      name: user.name,
+      codeHash: hashCode(code, String(user._id)),
+      expires: Date.now() + OTP_TTL_MS,
+      attempts: 0,
+      remember: !!fd.get("remember"),
+      next,
+    };
+    await pending.save();
+    redirect("/login/verify");
+  }
+
   const session = await getSession();
   session.userId = String(user._id);
   session.userType = user.userType;
@@ -36,6 +68,64 @@ export async function login(_prev: FormState, fd: FormData): Promise<FormState> 
   await session.save();
 
   redirect(next || "/dashboard");
+}
+
+/** Second step of admin sign-in: verify the emailed one-time code. */
+export async function verifyAdminOtp(_prev: FormState, fd: FormData): Promise<FormState> {
+  const code = s(fd, "code").replace(/\D/g, "");
+  const session = await getSession();
+  const pending = session.pendingAdmin;
+  if (!pending) return { ok: false, message: "Your sign-in session has expired. Please sign in again." };
+
+  if (Date.now() > pending.expires) {
+    session.pendingAdmin = undefined;
+    await session.save();
+    return { ok: false, message: "That code has expired. Please sign in again to get a new one." };
+  }
+  if (!/^\d{6}$/.test(code)) return { ok: false, message: "Enter the 6-digit code from your email." };
+
+  if (hashCode(code, pending.userId) !== pending.codeHash) {
+    pending.attempts += 1;
+    if (pending.attempts >= OTP_MAX_ATTEMPTS) {
+      session.pendingAdmin = undefined;
+      await session.save();
+      return { ok: false, message: "Too many incorrect attempts. Please sign in again." };
+    }
+    await session.save();
+    const left = OTP_MAX_ATTEMPTS - pending.attempts;
+    return { ok: false, message: `Incorrect code. ${left} attempt${left === 1 ? "" : "s"} left.` };
+  }
+
+  // Correct code — grant the full admin session.
+  const next = safeNext(pending.next);
+  const remember = pending.remember;
+  session.pendingAdmin = undefined;
+  session.userId = pending.userId;
+  session.userType = "admin";
+  session.userName = pending.name;
+  session.userEmail = pending.email;
+  session.updateConfig(sessionOptions(remember ? DAY * 30 : DAY));
+  await session.save();
+  redirect(next || "/dashboard");
+}
+
+/** Email a fresh admin sign-in code, replacing the pending one. */
+export async function resendAdminOtp(_prev: FormState, _fd: FormData): Promise<FormState> {
+  const session = await getSession();
+  const pending = session.pendingAdmin;
+  if (!pending) return { ok: false, message: "Your sign-in session has expired. Please sign in again." };
+
+  await connectDB();
+  const user = await User.findById(pending.userId);
+  const code = sixDigitCode();
+  const sent = user ? await emailService.sendAdminLoginOtp(user, code) : false;
+  if (!sent) return { ok: false, message: "We couldn't send a new code. Please try again shortly." };
+
+  pending.codeHash = hashCode(code, pending.userId);
+  pending.expires = Date.now() + OTP_TTL_MS;
+  pending.attempts = 0;
+  await session.save();
+  return { ok: true, message: "A new code is on its way to your email." };
 }
 
 function validateAccount(fd: FormData) {
