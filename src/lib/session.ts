@@ -89,8 +89,9 @@ export async function requireUser(roles?: UserType[]): Promise<AuthedSession> {
     await connectDB();
     const u = await User.findById(session.userId).select("password").lean<{ password?: string } | null>();
     if (!u || session.pwStamp !== passwordStamp(u.password ?? "")) {
-      await session.destroy();
-      redirect("/login?notice=Your+session+has+ended.+Please+sign+in+again.");
+      // Clear the cookie via the /logout route handler — cookies can't be
+      // mutated during a Server Component render, only in an action/handler.
+      redirect("/logout");
     }
   }
 
