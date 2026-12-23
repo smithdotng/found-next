@@ -4,7 +4,7 @@ import { randomBytes, randomInt, createHash } from "crypto";
 import { redirect } from "next/navigation";
 import { connectDB } from "@/lib/db";
 import { User } from "@/lib/models";
-import { DAY, getSession, sessionOptions, superAdminEmail } from "@/lib/session";
+import { DAY, getSession, passwordStamp, sessionOptions, superAdminEmail } from "@/lib/session";
 import { EMAIL_RE, NG_PHONE } from "@/lib/format";
 import emailService from "@/lib/email";
 import type { FormState } from "./public";
@@ -53,6 +53,7 @@ export async function login(_prev: FormState, fd: FormData): Promise<FormState> 
       attempts: 0,
       remember: !!fd.get("remember"),
       next,
+      pwStamp: passwordStamp(user.password),
     };
     await pending.save();
     redirect("/login/verify");
@@ -63,6 +64,7 @@ export async function login(_prev: FormState, fd: FormData): Promise<FormState> 
   session.userType = user.userType;
   session.userName = user.name;
   session.userEmail = user.email;
+  session.pwStamp = passwordStamp(user.password);
   // "Remember me" keeps the cookie for 30 days, otherwise 24 hours (same as the Express app).
   session.updateConfig(sessionOptions(fd.get("remember") ? DAY * 30 : DAY));
   await session.save();
@@ -104,6 +106,7 @@ export async function verifyAdminOtp(_prev: FormState, fd: FormData): Promise<Fo
   session.userType = "admin";
   session.userName = pending.name;
   session.userEmail = pending.email;
+  session.pwStamp = pending.pwStamp;
   session.updateConfig(sessionOptions(remember ? DAY * 30 : DAY));
   await session.save();
   redirect(next || "/dashboard");

@@ -10,6 +10,12 @@ export interface SessionData {
   userType?: UserType;
   userName?: string;
   userEmail?: string;
+  /**
+   * Fingerprint of the user's password hash at sign-in time. Used to end a
+   * super-admin session automatically once the password changes (the hash, and
+   * therefore this fingerprint, no longer matches), forcing a fresh sign-in.
+   */
+  pwStamp?: string;
   /** Set when a visitor arrives through an agent's /r/:code link, used to credit inquiries. */
   referringAgent?: { id: string; promotionId: string; propertyId: string; referralCode: string };
   /**
@@ -26,7 +32,13 @@ export interface SessionData {
     attempts: number;
     remember: boolean;
     next: string;
+    pwStamp: string;
   };
+}
+
+/** A short fingerprint of a password hash — changes whenever the password changes. */
+export function passwordStamp(passwordHash: string) {
+  return createHash("sha256").update(passwordHash || "").digest("hex").slice(0, 16);
 }
 
 // iron-session needs a 32+ char password; derive one from SESSION_SECRET so the
@@ -68,5 +80,19 @@ export async function requireUser(roles?: UserType[]): Promise<AuthedSession> {
   const session = await getSession();
   if (!session.userId || !session.userType) redirect("/login?next=/dashboard");
   if (roles && !roles.includes(session.userType)) redirect("/dashboard?notice=Access+denied");
+
+  // End the super-admin session if the password has changed since sign-in
+  // (e.g. a password reset). Only the super admin pays for this DB check.
+  if (isSuperAdmin(session)) {
+    const { connectDB } = await import("./db");
+    const { User } = await import("./models");
+    await connectDB();
+    const u = await User.findById(session.userId).select("password").lean<{ password?: string } | null>();
+    if (!u || session.pwStamp !== passwordStamp(u.password ?? "")) {
+      await session.destroy();
+      redirect("/login?notice=Your+session+has+ended.+Please+sign+in+again.");
+    }
+  }
+
   return session as unknown as AuthedSession;
 }
