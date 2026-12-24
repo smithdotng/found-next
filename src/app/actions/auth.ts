@@ -190,7 +190,7 @@ export async function registerRealtor(_prev: FormState, fd: FormData): Promise<F
   if (!sent) {
     return { ok: true, message: "Your account was created, but we couldn't send the verification email. Try signing in and we'll resend the link." };
   }
-  redirect("/login?notice=" + encodeURIComponent("Almost there — check your email for a link to verify your account, then sign in."));
+  redirect("/check-email");
 }
 
 export async function registerAgent(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -230,7 +230,7 @@ export async function registerAgent(_prev: FormState, fd: FormData): Promise<For
   if (!sent) {
     return { ok: true, message: "Your account was created, but we couldn't send the verification email. Try signing in and we'll resend the link." };
   }
-  redirect("/login?notice=" + encodeURIComponent("Almost there — check your email for a link to verify your account, then sign in."));
+  redirect("/check-email");
 }
 
 export async function forgotPassword(_prev: FormState, fd: FormData): Promise<FormState> {
