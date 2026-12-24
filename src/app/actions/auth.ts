@@ -32,6 +32,18 @@ export async function login(_prev: FormState, fd: FormData): Promise<FormState> 
   if (!user || !(await user.comparePassword(password))) return { ok: false, message: "Invalid email or password" };
   if (user.isSuspended) return { ok: false, message: "This account has been suspended. Contact hello@found.ng for help." };
 
+  // Agents must verify their email before signing in. Accounts created before
+  // this requirement have emailVerified unset and are let through; only a
+  // newly-registered, still-unverified agent (emailVerified === false) is held.
+  if (user.userType === "agent" && user.emailVerified === false) {
+    const token = randomBytes(32).toString("hex");
+    user.emailVerifyToken = token;
+    user.emailVerifyExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await user.save();
+    await emailService.sendAgentVerificationEmail(user, token);
+    return { ok: false, message: `Please verify your email first — we've just sent a fresh verification link to ${user.email}.` };
+  }
+
   // The super admin account takes a second step: a one-time code emailed to it.
   // The full session is withheld until the code is verified, so the super admin
   // is never signed in on password alone. All other accounts sign in as before.
@@ -200,18 +212,21 @@ export async function registerAgent(_prev: FormState, fd: FormData): Promise<For
     },
     preferences: { emailInquiries: true, emailTransactions: true, weeklyNewsletter: false, marketingEmails: false },
   });
+  // Require email verification before the account is active: no session is
+  // granted until the emailed link is used.
+  user.emailVerified = false;
+  const token = randomBytes(32).toString("hex");
+  user.emailVerifyToken = token;
+  user.emailVerifyExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
   user.generateUniqueLink();
   await user.save();
-  emailService.sendWelcomeEmailToAgent(user).catch((e: unknown) => console.error("Email error:", e));
-  emailService.sendAdminNewAccountNotification(user).catch((e: unknown) => console.error("Admin notify error:", e));
 
-  const session = await getSession();
-  session.userId = String(user._id);
-  session.userType = "agent";
-  session.userName = user.name;
-  session.userEmail = user.email;
-  await session.save();
-  redirect("/dashboard/promote?notice=Welcome!+Pick+a+property+to+start+promoting.");
+  const sent = await emailService.sendAgentVerificationEmail(user, token);
+  emailService.sendAdminNewAccountNotification(user).catch((e: unknown) => console.error("Admin notify error:", e));
+  if (!sent) {
+    return { ok: true, message: "Your account was created, but we couldn't send the verification email. Try signing in and we'll resend the link." };
+  }
+  redirect("/login?notice=" + encodeURIComponent("Almost there — check your email for a link to verify your account, then sign in."));
 }
 
 export async function forgotPassword(_prev: FormState, fd: FormData): Promise<FormState> {

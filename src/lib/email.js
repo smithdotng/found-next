@@ -1237,6 +1237,70 @@ const sendAdminLoginOtp = async (user, code) => {
     }
 };
 
+// Email verification link for a new agent sign-up.
+const sendAgentVerificationEmail = async (user, token) => {
+    console.log(`\n📧 [Email] Sending agent verification email to: ${user.email}`);
+    try {
+        const transporter = createTransporter();
+        if (!transporter) {
+            console.log('❌ [Email] Cannot send email - transporter not available');
+            return false;
+        }
+        const verifyLink = `${siteUrl()}/verify-email/${token}`;
+        const mailOptions = {
+            from: `"Found Projects" <${process.env.EMAIL_FROM || 'noreply@found.ng'}>`,
+            to: user.email,
+            subject: 'Verify your email to activate your Found agent account',
+            html: `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>Verify your email</title>
+                    <style>
+                        body { font-family: Arial, Helvetica, sans-serif; line-height: 1.6; color: #0f172a; margin: 0; background: #f1f5f9; }
+                        .container { max-width: 560px; margin: 0 auto; padding: 24px 12px; }
+                        .card { background: #ffffff; border-radius: 14px; overflow: hidden; }
+                        .header { background: #12334a; color: #fff; padding: 20px 28px; font-size: 18px; font-weight: 700; }
+                        .header span { color: #f2a0a5; }
+                        .content { padding: 24px 28px; }
+                        .btn { display: inline-block; background: #1b5e85; color: #fff; padding: 14px 30px; text-decoration: none; border-radius: 10px; font-weight: 700; font-size: 16px; margin: 18px 0; }
+                        .muted { font-size: 13px; color: #64748b; }
+                        .footer { padding: 16px 28px; font-size: 12px; color: #94a3b8; }
+                        a.plain { color: #1b5e85; word-break: break-all; }
+                    </style>
+                </head>
+                <body>
+                    <div class="container">
+                      <div class="card">
+                        <div class="header">Found <span>Projects &amp; Realty</span></div>
+                        <div class="content">
+                            <p>Hello ${user.name},</p>
+                            <p>Welcome to Found! Please confirm your email address to activate your agent account and start promoting properties.</p>
+                            <div style="text-align:center;">
+                                <a href="${verifyLink}" class="btn">Verify my email</a>
+                            </div>
+                            <p class="muted">This link expires in 24 hours. If the button doesn't work, copy and paste this link into your browser:</p>
+                            <p><a class="plain" href="${verifyLink}">${verifyLink}</a></p>
+                            <p class="muted">If you didn't create a Found account, you can safely ignore this email.</p>
+                        </div>
+                        <div class="footer">&copy; ${new Date().getFullYear()} Found Projects &amp; Realty Limited. All rights reserved.</div>
+                      </div>
+                    </div>
+                </body>
+                </html>
+            `,
+        };
+        await transporter.sendMail(mailOptions);
+        console.log(`✅ [Email] Agent verification email sent to: ${user.email}`);
+        return true;
+    } catch (error) {
+        console.error(`❌ [Email] Error sending agent verification email:`, error.message);
+        return false;
+    }
+};
+
 const emailService = {
     // Welcome emails
     sendWelcomeEmailToRealtor,
@@ -1268,6 +1332,9 @@ const emailService = {
 
     // Admin two-step sign-in
     sendAdminLoginOtp,
+
+    // Agent email verification
+    sendAgentVerificationEmail,
 
     // Testing
     testEmailConfig,

@@ -213,6 +213,11 @@ const userSchema = new mongoose.Schema({
     // so reset links never worked; declared here so they persist)
     resetPasswordToken: String,
     resetPasswordExpires: Date,
+    // Email verification (required for agent sign-up). Existing accounts have
+    // this unset and are treated as already-allowed, so they are not locked out.
+    emailVerified: Boolean,
+    emailVerifyToken: String,
+    emailVerifyExpires: Date,
     createdAt: {
         type: Date,
         default: Date.now
