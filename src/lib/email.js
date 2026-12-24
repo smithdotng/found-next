@@ -1237,8 +1237,8 @@ const sendAdminLoginOtp = async (user, code) => {
     }
 };
 
-// Email verification link for a new agent sign-up.
-const sendAgentVerificationEmail = async (user, token) => {
+// Email verification link for a new sign-up (agent or realtor).
+const sendVerificationEmail = async (user, token) => {
     console.log(`\n📧 [Email] Sending agent verification email to: ${user.email}`);
     try {
         const transporter = createTransporter();
@@ -1250,7 +1250,7 @@ const sendAgentVerificationEmail = async (user, token) => {
         const mailOptions = {
             from: `"Found Projects" <${process.env.EMAIL_FROM || 'noreply@found.ng'}>`,
             to: user.email,
-            subject: 'Verify your email to activate your Found agent account',
+            subject: 'Verify your email to activate your Found account',
             html: `
                 <!DOCTYPE html>
                 <html>
@@ -1277,7 +1277,7 @@ const sendAgentVerificationEmail = async (user, token) => {
                         <div class="header">Found <span>Projects &amp; Realty</span></div>
                         <div class="content">
                             <p>Hello ${user.name},</p>
-                            <p>Welcome to Found! Please confirm your email address to activate your agent account and start promoting properties.</p>
+                            <p>Welcome to Found! Please confirm your email address to activate your account and get started.</p>
                             <div style="text-align:center;">
                                 <a href="${verifyLink}" class="btn">Verify my email</a>
                             </div>
@@ -1333,8 +1333,9 @@ const emailService = {
     // Admin two-step sign-in
     sendAdminLoginOtp,
 
-    // Agent email verification
-    sendAgentVerificationEmail,
+    // Email verification (agent & realtor)
+    sendVerificationEmail,
+    sendAgentVerificationEmail: sendVerificationEmail,
 
     // Testing
     testEmailConfig,

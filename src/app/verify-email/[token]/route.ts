@@ -19,7 +19,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   user.emailVerifyToken = undefined;
   user.emailVerifyExpires = undefined;
   await user.save();
-  emailService.sendWelcomeEmailToAgent(user).catch((e: unknown) => console.error("Welcome email error:", e));
+  if (user.userType === "agent") {
+    emailService.sendWelcomeEmailToAgent(user).catch((e: unknown) => console.error("Welcome email error:", e));
+  } else if (user.userType === "realtor") {
+    emailService.sendWelcomeEmailToRealtor(user).catch((e: unknown) => console.error("Welcome email error:", e));
+  }
 
   const session = await getSession();
   session.userId = String(user._id);
@@ -29,6 +33,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   session.pwStamp = passwordStamp(user.password);
   await session.save();
 
-  const msg = "Email verified! Pick a property to start promoting.";
-  return NextResponse.redirect(new URL(`/dashboard/promote?notice=${encodeURIComponent(msg)}`, req.url));
+  const agent = user.userType === "agent";
+  const dest = agent ? "/dashboard/promote" : "/dashboard";
+  const msg = agent ? "Email verified! Pick a property to start promoting." : "Email verified! Add your first listing to get started.";
+  return NextResponse.redirect(new URL(`${dest}?notice=${encodeURIComponent(msg)}`, req.url));
 }
