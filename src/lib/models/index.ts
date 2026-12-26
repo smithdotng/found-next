@@ -24,6 +24,7 @@ import FractionalOrderModel from "./FractionalOrder";
 import FractionalHoldingModel from "./FractionalHolding";
 import FractionalDistributionModel from "./FractionalDistribution";
 import FractionalResaleModel from "./FractionalResale";
+import PushSubscriptionModel from "./PushSubscription";
 
 // The schemas live in plain JS (ported verbatim from the Express app);
 // these aliases give the TypeScript side a usable Model type.
@@ -51,3 +52,4 @@ export const FractionalOrder = FractionalOrderModel as Model<any>;
 export const FractionalHolding = FractionalHoldingModel as Model<any>;
 export const FractionalDistribution = FractionalDistributionModel as Model<any>;
 export const FractionalResale = FractionalResaleModel as Model<any>;
+export const PushSubscription = PushSubscriptionModel as Model<any>;

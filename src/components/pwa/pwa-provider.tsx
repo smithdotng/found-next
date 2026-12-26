@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { WifiOff } from "lucide-react";
+import { NotifyPrompt } from "@/components/pwa/notify-optin";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -104,6 +105,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         </div>
       ) : null}
       {children}
+      <NotifyPrompt />
     </PwaContext.Provider>
   );
 }

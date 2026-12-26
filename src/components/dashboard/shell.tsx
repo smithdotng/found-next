@@ -8,8 +8,9 @@ import clsx from "clsx";
 import {
   LayoutDashboard, Building2, PlusCircle, Inbox, UserCircle, LogOut, Menu, X, ClipboardCheck, Users, Newspaper, Star, Landmark,
   Megaphone, Search, Wallet, ExternalLink, Download, Receipt, Mail, CalendarCheck, CalendarDays, FileSignature, KeyRound, BadgeCheck, Gem,
-  PieChart, Layers, ArrowLeftRight, ShieldCheck, Banknote, HandCoins } from "lucide-react";
+  PieChart, Layers, ArrowLeftRight, ShieldCheck, Banknote, HandCoins, BellRing } from "lucide-react";
 import { usePwa } from "@/components/pwa/pwa-provider";
+import { NotifyButton } from "@/components/pwa/notify-optin";
 import type { UserType } from "@/lib/types";
 
 type NavItem = { href: string; label: string; icon: typeof Inbox; badge?: number; exact?: boolean };
@@ -120,7 +121,7 @@ function navFor(user: User, counts: Counts): { title?: string; items: NavItem[] 
           { href: "/dashboard/blog", label: "Blog", icon: Newspaper },
           { href: "/dashboard/featured", label: "Featured deals", icon: Star },
           { href: "/dashboard/finance", label: "Transactions", icon: Receipt },
-          ...(user.superAdmin ? [{ href: "/dashboard/newsletters", label: "Newsletters", icon: Mail }] : []),
+          ...(user.superAdmin ? [{ href: "/dashboard/newsletters", label: "Newsletters", icon: Mail }, { href: "/dashboard/notifications", label: "Push notifications", icon: BellRing }] : []),
         ],
       },
       { title: "Account", items: [{ href: "/dashboard/profile", label: "Profile & settings", icon: UserCircle }] },
@@ -203,6 +204,7 @@ export function DashboardShell({ user, counts, children }: { user: User; counts:
         ))}
       </nav>
       <div className="space-y-1 border-t border-slate-100 p-3">
+        <NotifyButton />
         {canInstall ? (
           <button onClick={install} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50">
             <Download className="size-[18px]" /> Install app

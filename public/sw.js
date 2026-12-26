@@ -7,7 +7,7 @@
  *  - Images (/uploads, /_next/image, /assets): stale-while-revalidate, capped.
  *  - Dashboard, auth, API and non-GET requests are never cached.
  */
-const VERSION = "found-v1";
+const VERSION = "found-v2";
 const SHELL = `${VERSION}-shell`;
 const PAGES = `${VERSION}-pages`;
 const STATIC = `${VERSION}-static`;
@@ -47,6 +47,44 @@ self.addEventListener("message", (event) => {
     // Sent on sign-out so no personal pages linger in the cache.
     event.waitUntil(caches.delete(PAGES));
   }
+});
+
+// Web Push: show the notification sent from the server (src/lib/push.js).
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "Found", body: event.data ? event.data.text() : "" };
+  }
+  const title = data.title || "Found";
+  const options = {
+    body: data.body || "",
+    icon: data.icon || "/icons/icon-192.png",
+    badge: data.badge || "/icons/icon-192.png",
+    tag: data.tag || "found",
+    renotify: true,
+    data: { url: data.url || "/" },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Focus an existing tab on the target URL if one is open, otherwise open it.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      const url = new URL(target, self.location.origin).href;
+      for (const client of clients) {
+        if (client.url === url && "focus" in client) return client.focus();
+      }
+      for (const client of clients) {
+        if ("focus" in client && "navigate" in client) return client.focus().then(() => client.navigate(url));
+      }
+      return self.clients.openWindow ? self.clients.openWindow(url) : undefined;
+    }),
+  );
 });
 
 async function trim(cacheName, max) {

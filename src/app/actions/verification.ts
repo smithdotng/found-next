@@ -8,6 +8,7 @@ import { formatPrice } from "@/lib/format";
 import { saveImage, UploadError } from "@/lib/uploads";
 import { adminEmail, apartmentEmail, sendMail } from "@/lib/mailer";
 import { applyRealtorBadge } from "@/lib/verification-server";
+import pushService from "@/lib/push";
 import { PAYMENT_ACCOUNT, VERIFICATION_PLANS, isRealtorVerified, oneYearFrom, type VerificationPlan } from "@/lib/verification";
 import type { FormState } from "./public";
 
@@ -166,6 +167,20 @@ export async function reviewVerification(id: string, approve: boolean, note = ""
     ),
     FROM,
   );
+
+  // Push the realtor about the outcome, so they hear even when the app is closed.
+  pushService
+    .sendToUser(String(user._id), {
+      title: approve ? "You're verified on Found" : "About your verification request",
+      body: approve
+        ? req.plan === "annual"
+          ? "Your payment is confirmed — your listings now carry the Verified by Found badge."
+          : `${req.properties.length} listing${req.properties.length === 1 ? "" : "s"} now carry the Verified by Found badge.`
+        : "We couldn't approve your request yet. Tap for details.",
+      url: "/dashboard/verification",
+      tag: "found-verification",
+    })
+    .catch((e) => console.error("Verification push error:", e));
 
   revalidatePath("/dashboard/verification");
   revalidatePath("/dashboard", "layout");

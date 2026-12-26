@@ -6,6 +6,7 @@ import { getSession } from "@/lib/session";
 import { EMAIL_RE, NG_PHONE } from "@/lib/format";
 import { verifyRecaptcha } from "@/lib/recaptcha";
 import emailService from "@/lib/email";
+import pushService from "@/lib/push";
 
 const RECAPTCHA_FAIL = "We couldn't verify that you're human. Please reload the page and try again.";
 
@@ -87,6 +88,18 @@ export async function sendPropertyInquiry(_prev: FormState, fd: FormData): Promi
       await emailService.sendAdminInquiryNotification(inquiry, property);
     } catch (e) {
       console.error("Inquiry email error:", e);
+    }
+
+    // Also push the realtor who listed it, so they see the enquiry on their phone.
+    if (realtorInfo?.id) {
+      pushService
+        .sendToUser(realtorInfo.id, {
+          title: "New enquiry on your listing",
+          body: `${name} is interested in ${property.title}. Confirm availability to proceed.`,
+          url: "/dashboard/inquiries",
+          tag: "found-enquiry",
+        })
+        .catch((e) => console.error("Inquiry push error:", e));
     }
 
     return { ok: true, message: "Your inquiry has been sent. The property team will contact you shortly." };
