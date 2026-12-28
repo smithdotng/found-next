@@ -155,7 +155,16 @@ export async function requestBooking(_prev: FormState, fd: FormData): Promise<Fo
       url: `/dashboard/bookings?open=${booking._id}`,
       tag: "found-booking",
     })
-    .catch((e) => console.error("Booking push error:", e));
+    .catch((e) => console.error("Booking push error (host):", e));
+  // Also push the Found admin team.
+  pushService
+    .sendToUserType("admin", {
+      title: "New booking request",
+      body: `${name} requested ${property.title} (${booking.bookingReference}).`,
+      url: "/dashboard/bookings",
+      tag: "found-booking-admin",
+    })
+    .catch((e) => console.error("Booking push error (admin):", e));
 
   redirect(guestLink(booking));
 }
