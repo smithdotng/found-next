@@ -10,6 +10,7 @@ import { isRangeFree } from "@/lib/apartments";
 import { DEFAULT_COMMISSION, PAYOUT_DAYS, PAY_WITHIN_HOURS, commissionFor, nightsBetween, parseDay, quoteStay, splitBooking, stayDates, todayLagos } from "@/lib/stay";
 import { PAYMENT_ACCOUNT } from "@/lib/verification";
 import { adminEmail, apartmentEmail, sendMail } from "@/lib/mailer";
+import pushService from "@/lib/push";
 import type { FormState } from "./public";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -145,6 +146,16 @@ export async function requestBooking(_prev: FormState, fd: FormData): Promise<Fo
     }),
   );
   void sendMail(adminEmail(), `Booking request ${booking.bookingReference}`, apartmentEmail({ heading: "New booking request", intro: `${name} requested ${property.title}.`, rows, cta: { label: "View bookings", href: "/dashboard/bookings" } }));
+
+  // Push the host so they can respond fast, even with the app closed.
+  pushService
+    .sendToUser(String(owner._id), {
+      title: "New booking request",
+      body: `${name} wants to stay at ${property.title}. Accept or decline within 24 hours.`,
+      url: `/dashboard/bookings?open=${booking._id}`,
+      tag: "found-booking",
+    })
+    .catch((e) => console.error("Booking push error:", e));
 
   redirect(guestLink(booking));
 }

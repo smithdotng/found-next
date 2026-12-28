@@ -90,7 +90,9 @@ export async function sendPropertyInquiry(_prev: FormState, fd: FormData): Promi
       console.error("Inquiry email error:", e);
     }
 
-    // Also push the realtor who listed it, so they see the enquiry on their phone.
+    // Push the relevant parties so they see the enquiry on their phone, even with
+    // the app closed: the realtor who listed it, the agent who referred it (if any),
+    // and the Found admin team.
     if (realtorInfo?.id) {
       pushService
         .sendToUser(realtorInfo.id, {
@@ -99,8 +101,26 @@ export async function sendPropertyInquiry(_prev: FormState, fd: FormData): Promi
           url: "/dashboard/inquiries",
           tag: "found-enquiry",
         })
-        .catch((e) => console.error("Inquiry push error:", e));
+        .catch((e) => console.error("Inquiry push error (realtor):", e));
     }
+    if (agentReferred && agentInfo?.id) {
+      pushService
+        .sendToUser(agentInfo.id, {
+          title: "New enquiry on a property you promoted",
+          body: `${name} enquired about ${property.title}.`,
+          url: "/dashboard/promotions",
+          tag: "found-enquiry",
+        })
+        .catch((e) => console.error("Inquiry push error (agent):", e));
+    }
+    pushService
+      .sendToUserType("admin", {
+        title: "New property enquiry",
+        body: `${name} enquired about ${property.title}.`,
+        url: "/dashboard/inquiries",
+        tag: "found-enquiry-admin",
+      })
+      .catch((e) => console.error("Inquiry push error (admin):", e));
 
     return { ok: true, message: "Your inquiry has been sent. The property team will contact you shortly." };
   } catch (e) {
@@ -129,6 +149,14 @@ export async function sendProjectInquiry(_prev: FormState, fd: FormData): Promis
     const project = await Project.findById(projectId);
     if (!project) return { ok: false, message: "Project not found." };
     await ProjectInquiry.create({ project: projectId, projectName: project.name, name, email, phone, message, status: "new" });
+    pushService
+      .sendToUserType("admin", {
+        title: "New project enquiry",
+        body: `${name} enquired about ${project.name}.`,
+        url: "/dashboard/projects",
+        tag: "found-enquiry-admin",
+      })
+      .catch((e) => console.error("Project inquiry push error:", e));
     return { ok: true, message: "Your inquiry has been sent. We will get back to you shortly." };
   } catch (e) {
     console.error("Create project inquiry error:", e);
@@ -159,6 +187,14 @@ export async function sendContactMessage(_prev: FormState, fd: FormData): Promis
   } catch (e) {
     console.error("Contact email error:", e);
   }
+  pushService
+    .sendToUserType("admin", {
+      title: "New contact message",
+      body: `${name}: ${subject}`,
+      url: "/dashboard",
+      tag: "found-contact-admin",
+    })
+    .catch((e) => console.error("Contact push error:", e));
   return { ok: true, message: "Your message has been sent. We'll get back to you soon!" };
 }
 

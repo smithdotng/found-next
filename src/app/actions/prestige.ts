@@ -7,6 +7,7 @@ import { EmailVerification, PrivateClient, Property } from "@/lib/models";
 import { requireUser } from "@/lib/session";
 import { EMAIL_RE } from "@/lib/format";
 import { adminEmail, apartmentEmail, sendMail } from "@/lib/mailer";
+import pushService from "@/lib/push";
 import { BUDGET_BANDS, CLIENT_INTERESTS, PAYMENT_ROUTES, TIMELINES, labelOf } from "@/lib/prestige";
 
 /** Prestige enquiry form state. `stage: "verify"` tells the form to ask for the emailed code. */
@@ -145,6 +146,14 @@ export async function requestPrivateClient(_prev: PrestigeState, fd: FormData): 
       cta: { label: "View the Prestige collection", href: "/prestige" },
     }),
   );
+  pushService
+    .sendToUserType("admin", {
+      title: "New Found Prestige client",
+      body: `${name} asked the concierge for help. Call within one working day.`,
+      url: "/dashboard/private-clients",
+      tag: "found-enquiry-admin",
+    })
+    .catch((e) => console.error("Prestige push error:", e));
   return { ok: true, message: "Your relationship manager will contact you within one working day." };
 }
 

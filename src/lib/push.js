@@ -94,6 +94,15 @@ const pushService = {
         return { ok: true, sent, failed };
     },
 
+    /** Send to every device subscribed by users of a given role (e.g. all admins). */
+    async sendToUserType(userType, notification) {
+        if (!userType || !pushConfigured()) return { ok: false, sent: 0, failed: 0 };
+        await connectDB();
+        const subs = await PushSubscription.find({ userType }).select('endpoint keys').lean();
+        const { sent, failed } = await sendToSubs(subs, buildPayload(notification));
+        return { ok: true, sent, failed };
+    },
+
     /** Absolute URL helper for notification links (falls back to a relative path). */
     link(path) {
         try {
