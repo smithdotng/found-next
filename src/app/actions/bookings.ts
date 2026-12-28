@@ -196,6 +196,24 @@ export async function guestCancelBooking(reference: string, token: string, reaso
     );
   if (paid)
     void sendMail(adminEmail(), `Paid booking cancelled by guest ${b.bookingReference}`, apartmentEmail({ heading: "A paid booking was cancelled: refund due", intro: `${b.guest.name} cancelled ${b.bookingReference} (${b.propertyTitle}). Work out the refund under the listing's cancellation policy, pay the guest and settle any payout to the host.`, note: reason ? `Reason: ${reason}` : undefined, cta: { label: "Open booking", href: `/dashboard/bookings?tab=all&open=${b._id}` } }));
+  // Push the host and admin — the guest cancelled, so the dates are open again.
+  if (b.host?._id)
+    pushService
+      .sendToUser(String(b.host._id), {
+        title: wasConfirmed ? "A guest cancelled an accepted stay" : "A guest withdrew their request",
+        body: `${b.guest.name} cancelled ${b.bookingReference} for ${b.propertyTitle}. The dates are open again.`,
+        url: "/dashboard/bookings",
+        tag: "found-booking",
+      })
+      .catch((e) => console.error("Booking push error (guest cancel, host):", e));
+  pushService
+    .sendToUserType("admin", {
+      title: "Guest cancelled a booking",
+      body: `${b.guest.name} cancelled ${b.bookingReference} (${b.propertyTitle}).${paid ? " Refund due." : ""}`,
+      url: `/dashboard/bookings?tab=all&open=${b._id}`,
+      tag: "found-booking-admin",
+    })
+    .catch((e) => console.error("Booking push error (guest cancel, admin):", e));
   revalidatePath(`/apartments/booking/${reference}`);
   return { ok: true, message: paid ? "Your booking has been cancelled. Found will be in touch about your refund." : "Your booking has been cancelled." };
 }
@@ -256,6 +274,15 @@ export async function respondToBooking(id: string, decision: "confirm" | "declin
         cta: { label: "Open booking", href: `/dashboard/bookings?tab=all&open=${b._id}` },
       }),
     );
+    if (session.userType !== "admin")
+      pushService
+        .sendToUserType("admin", {
+          title: "Host accepted a booking",
+          body: `${host?.name ?? "The host"} accepted ${b.guest.name}'s stay at ${b.propertyTitle}. Awaiting the guest's payment.`,
+          url: `/dashboard/bookings?tab=all&open=${b._id}`,
+          tag: "found-booking-admin",
+        })
+        .catch((e) => console.error("Booking push error (accept):", e));
   } else {
     void sendMail(
       b.guest.email,
@@ -267,6 +294,15 @@ export async function respondToBooking(id: string, decision: "confirm" | "declin
         cta: { label: "Find another apartment", href: `/apartments?checkIn=${b.dates.checkIn.toISOString().slice(0, 10)}&checkOut=${b.dates.checkOut.toISOString().slice(0, 10)}&guests=${b.guest.numberOfGuests}` },
       }),
     );
+    if (session.userType !== "admin")
+      pushService
+        .sendToUserType("admin", {
+          title: "Booking declined",
+          body: `${host?.name ?? "The host"} declined ${b.guest.name}'s request for ${b.propertyTitle}.`,
+          url: `/dashboard/bookings?tab=all&open=${b._id}`,
+          tag: "found-booking-admin",
+        })
+        .catch((e) => console.error("Booking push error (decline):", e));
   }
   revalidatePath("/dashboard", "layout");
   return { ok: true, message: decision === "confirm" ? "Accepted. The guest has been sent Found's payment details" : "Request declined. The guest has been emailed" };
@@ -318,6 +354,33 @@ export async function updateBookingStatus(id: string, status: "checked_in" | "ch
   }
   if (status === "checked_in" && paid && b.payout?.amount)
     void sendMail(adminEmail(), `Host payout due ${b.bookingReference}`, apartmentEmail({ heading: "A host payout is now due", intro: `${b.guest.name} has checked in to ${b.propertyTitle}. Remit ${formatPrice(b.payout.amount)} to the host by ${b.payout.dueAt ? b.payout.dueAt.toDateString() : "the due date"}.`, cta: { label: "Record payout", href: `/dashboard/bookings?tab=all&open=${b._id}` } }));
+  // Notify the party who didn't make the change.
+  const actorIsAdmin = session.userType === "admin";
+  if (status === "cancelled" && actorIsAdmin && b.host)
+    pushService
+      .sendToUser(String(b.host), {
+        title: "Your booking was cancelled",
+        body: `Found cancelled ${b.bookingReference} (${b.propertyTitle}).`,
+        url: "/dashboard/bookings",
+        tag: "found-booking",
+      })
+      .catch((e) => console.error("Booking push error (admin cancel, host):", e));
+  if (!actorIsAdmin) {
+    const body: Record<string, string> = {
+      checked_in: `${b.guest.name} checked in to ${b.propertyTitle} — host payout now due.`,
+      checked_out: `${b.guest.name}'s stay at ${b.propertyTitle} is complete.`,
+      cancelled: `${b.guest.name}'s booking for ${b.propertyTitle} was cancelled.`,
+      no_show: `${b.guest.name} did not show up for ${b.propertyTitle}.`,
+    };
+    pushService
+      .sendToUserType("admin", {
+        title: "Booking update",
+        body: body[status],
+        url: `/dashboard/bookings?tab=all&open=${b._id}`,
+        tag: "found-booking-admin",
+      })
+      .catch((e) => console.error("Booking push error (status, admin):", e));
+  }
   revalidatePath("/dashboard", "layout");
   const label: Record<string, string> = { checked_in: "Checked in", checked_out: "Stay completed", cancelled: "Booking cancelled", no_show: "Marked as no-show" };
   return { ok: true, message: label[status] };
@@ -371,6 +434,15 @@ export async function markBookingPaid(id: string, paid: boolean, reference = "")
           cta: { label: "Open booking", href: `/dashboard/bookings?open=${b._id}` },
         }),
       );
+    if (host && (b.host as { _id?: string })?._id)
+      pushService
+        .sendToUser(String((b.host as { _id: string })._id), {
+          title: "Guest has paid — arrange check-in",
+          body: `${b.guest.name}'s stay at ${b.propertyTitle} is paid and secured. Share check-in details and check them in on arrival.`,
+          url: `/dashboard/bookings?open=${b._id}`,
+          tag: "found-booking",
+        })
+        .catch((e) => console.error("Booking push error (paid, host):", e));
   }
   revalidatePath("/dashboard", "layout");
   revalidatePath(`/apartments/booking/${b.bookingReference}`);
@@ -414,6 +486,15 @@ export async function setPayoutStatus(id: string, status: "due" | "paid" | "on_h
         cta: { label: "View booking", href: `/dashboard/bookings?tab=all&open=${b._id}` },
       }),
     );
+    if ((b.host as { _id?: string })?._id)
+      pushService
+        .sendToUser(String((b.host as { _id: string })._id), {
+          title: "Payout sent",
+          body: `Found has sent your payout for ${b.guest.name}'s stay at ${b.propertyTitle}.`,
+          url: `/dashboard/bookings?tab=all&open=${b._id}`,
+          tag: "found-booking",
+        })
+        .catch((e) => console.error("Booking push error (payout, host):", e));
   }
   revalidatePath("/dashboard", "layout");
   return { ok: true, message: status === "paid" ? "Payout recorded. The host has been emailed" : `Payout marked ${status.replace("_", " ")}` };
